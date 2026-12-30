@@ -82,12 +82,12 @@ There are three common ways to measure fee rates:
 
 ## Understanding Virtual Bytes (vBytes)
 
-Virtual bytes (vBytes) are a way to express transaction size that accounts for the SegWit discount. The formula is simple:
+Virtual bytes (vBytes) are a way to express transaction size that accounts for the SegWit discount. The [BIP 141 definition](https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#transaction-size-calculations) rounds the result up to the next integer:
 
 <div className="text-center my-4">
 
 $$
-\mathbf{Virtual\ Bytes = Transaction\ Weight ÷ 4}
+\mathbf{Virtual\ Bytes = \left\lceil Transaction\ Weight / 4 \right\rceil}
 $$
 
 </div>
@@ -110,7 +110,7 @@ $$
       <tr className="hover:bg-gray-100 dark:hover:bg-gray-800">
         <td className="px-6 py-4">Native SegWit</td>
         <td className="px-6 py-4">(base × 4) + witness</td>
-        <td className="px-6 py-4">~25% smaller than raw size</td>
+        <td className="px-6 py-4">Depends on the proportion of witness data</td>
       </tr>
     </tbody>
   </table>
@@ -122,18 +122,16 @@ $$
     - Witness size: 100 bytes
     
     1. Weight = (200 × 4) + 100 = 900 weight units
-    2. Virtual Size = 900 ÷ 4 = 225 vBytes
+    2. Virtual Size = ceil(900 ÷ 4) = 225 vBytes
     
     Even though the raw size is 300 bytes (200 + 100), the virtual size is only 225 vBytes thanks to the SegWit discount!
 </ExpandableAlert>
 
 ## Minimum Relay Fee Rate
 
-Nodes enforce a minimum fee rate to prevent spam:
+Nodes apply fee-rate policies to transaction relay and mempool admission. The [Bitcoin Core 30.0 release notes](https://bitcoincore.org/en/releases/30.0/#policy) lowered the configurable default minimum relay rate from 1 to 0.1 sat/vB. Actual policy can differ by node and version. The dynamic mempool minimum can rise as the mempool fills.
 
-- Default minimum: 1 sat/vbyte
-- Transactions below this rate are typically rejected
-- You can check your node's setting:
+The [getmempoolinfo RPC](https://bitcoincore.org/en/doc/32.0.0/rpc/blockchain/getmempoolinfo/) reports both `minrelaytxfee` and `mempoolminfee` in BTC/kvB. For example:
 
 <CodeSnippet
     language="bash"
@@ -144,15 +142,15 @@ Nodes enforce a minimum fee rate to prevent spam:
   "bytes": 32883821,
   "usage": 148075552,
   "maxmempool": 300000000,
-  "mempoolminfee": 0.00001000,  # 1 sat/vbyte
-  ...
+  "minrelaytxfee": 0.00000100,
+  "mempoolminfee": 0.00001000
 }`}
 />
 
 <ExpandableAlert title="NOTE" type="info">
-    💡 The minimum relay fee is a policy rule, not a consensus rule. While
-    theoretically possible, getting a below-minimum fee transaction mined is
-    extremely unlikely unless you have a direct connection to a miner.
+    💡 In this example the relay floor is 0.1 sat/vB and the current mempool
+    floor is 1 sat/vB. Both are policy constraints, not consensus rules or
+    guarantees of propagation or confirmation.
 </ExpandableAlert>
 
 ## RPC: Current Fee Rates
@@ -163,10 +161,12 @@ You can estimate current fee rates using Bitcoin Core:
     language="bash"
     code={`$ bitcoin-cli estimatesmartfee 6
 {
-  "feerate": 0.00008124,  # BTC/kB
+  "feerate": 0.00008124,
   "blocks": 6
 }`}
 />
+
+The [estimatesmartfee RPC](https://bitcoincore.org/en/doc/32.0.0/rpc/util/estimatesmartfee/) returns the estimate in BTC/kvB when one is available. Multiply by 100,000 to convert to sat/vB: 0.00008124 BTC/kvB = 8.124 sat/vB. Applying that rate to the earlier 225 vB example gives 1,827.9 sats, or a fee budget of 1,828 sats rounded up. This is illustrative arithmetic, not a guarantee of confirmation in six blocks.
 
 Or query popular block explorers:
 - mempool.space
